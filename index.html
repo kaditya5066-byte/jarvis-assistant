@@ -1,0 +1,168 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:25px 18px;
+ background:#06111f;color:#eaf6ff;
+ font-family:Arial;text-align:center
+}
+h1{color:#37baff;letter-spacing:5px}
+#status{color:#63cfff}
+#orb{
+ width:145px;height:145px;border:3px solid #38baff;
+ border-radius:50%;margin:35px auto;
+ display:grid;place-items:center;font-size:55px;
+ box-shadow:0 0 35px #168bff;
+ animation:pulse 2s infinite
+}
+@keyframes pulse{
+ 50%{box-shadow:0 0 55px #168bff}
+}
+button,input{
+ padding:14px;margin:7px;border-radius:12px;
+ border:1px solid #38baff;background:#102944;
+ color:white;font-size:15px
+}
+input{width:95%}
+#reply{
+ background:#102944;padding:18px;
+ border-radius:15px;margin-top:22px;
+ min-height:75px;line-height:1.5
+}
+</style>
+</head>
+<body>
+
+<h1>J.A.R.V.I.S.</h1>
+<p id="status">SYSTEM ONLINE</p>
+
+<div id="orb">◉</div>
+
+<button onclick="listen()">🎙 TALK</button>
+<button onclick="setLang('en-IN')">ENGLISH</button>
+<button onclick="setLang('hi-IN')">हिन्दी</button>
+
+<br>
+<input id="message" placeholder="Talk or type to JARVIS">
+<button onclick="send()">SEND</button>
+
+<div id="reply">
+Good evening. JARVIS is ready.
+</div>
+
+<script>
+let language="en-IN";
+let memories=JSON.parse(
+ localStorage.getItem("jarvisMemory")||"[]"
+);
+
+function setLang(lang){
+ language=lang;
+ speak(lang==="hi-IN"?
+ "अब मैं हिंदी में बात करूंगा।":
+ "English mode activated.");
+}
+
+function speak(text){
+ document.getElementById("reply").innerText=text;
+ speechSynthesis.cancel();
+ let u=new SpeechSynthesisUtterance(text);
+ u.lang=language;
+ u.rate=0.95;
+ speechSynthesis.speak(u);
+}
+
+function listen(){
+ const SR=window.SpeechRecognition||
+ window.webkitSpeechRecognition;
+
+ if(!SR){
+ speak("Voice recognition is not supported here.");
+ return;
+ }
+
+ let r=new SR();
+ r.lang=language;
+ r.onstart=()=>status.innerText="LISTENING...";
+ r.onresult=e=>{
+ message.value=e.results[0][0].transcript;
+ send();
+ };
+ r.onerror=()=>status.innerText="VOICE ERROR";
+ r.onend=()=>status.innerText="SYSTEM ONLINE";
+ r.start();
+}
+
+function send(){
+ let q=message.value.trim();
+ message.value="";
+ if(!q)return;
+
+ let s=q.toLowerCase();
+
+ if(s.startsWith("remember ")||
+ s.startsWith("yaad rakhna ")){
+  let fact=q.replace(/^(remember|yaad rakhna)\s*/i,"");
+  memories.push(fact);
+  localStorage.setItem("jarvisMemory",
+  JSON.stringify(memories));
+  speak("Information saved in my memory.");
+  return;
+ }
+
+ if(s.includes("what do you remember")||
+ s.includes("kya yaad hai")){
+  speak(memories.length?
+  memories.join(". "):"No memories saved yet.");
+  return;
+ }
+
+ if(s.includes("forget all")||
+ s.includes("sab bhool jao")){
+  memories=[];
+  localStorage.removeItem("jarvisMemory");
+  speak("All memories cleared.");
+  return;
+ }
+
+ if(s.startsWith("search ")||
+ s.startsWith("google ")){
+  let query=encodeURIComponent(q);
+  window.open("https://www.google.com/search?q="+query,"_blank");
+  speak("Opening Google search.");
+  return;
+ }
+
+ let match=s.match(
+ /(-?\d+(?:\.\d+)?)\s*(?:multiplied by|times|plus|minus|divided by|[\+\-*\/])\s*(-?\d+(?:\.\d+)?)/
+ );
+
+ if(match){
+  let a=Number(match[1]),b=Number(match[2]);
+  let op=match[0].replace(match[1],"")
+                   .replace(match[2],"").trim();
+  let result;
+  if(op==="plus"||op==="+")result=a+b;
+  else if(op==="minus"||op==="-")result=a-b;
+  else if(op==="times"||op==="multiplied by"||op==="*")result=a*b;
+  else if(op==="divided by"||op==="/"){
+   if(b===0){speak("Cannot divide by zero.");return;}
+   result=a/b;
+  }
+  if(result!==undefined){
+   speak("The answer is "+result);
+   return;
+  }
+ }
+
+ speak("My AI brain is not connected yet. Please try another command.");
+}
+</script>
+</body>
+</html>
